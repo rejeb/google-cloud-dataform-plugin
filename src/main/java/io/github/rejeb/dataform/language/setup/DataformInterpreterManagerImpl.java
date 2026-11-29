@@ -86,7 +86,7 @@ public final class DataformInterpreterManagerImpl implements DataformInterpreter
         Path nodeBinDir = nodeInterpreterManager.nodeBinDir();
         if (nodeBinDir == null) return Optional.empty();
 
-        String pathEnv = NodeJsNpmUtils.pathWith(nodeBinDir);
+        String pathEnv = NodeJsNpmUtils.pathWith(nodeBinDir, nodeInterpreterManager.globalBinDir());
 
         Optional<GeneralCommandLine> nodeCommand =
                 buildNodeCommand(nodeBinDir, nodeInterpreterManager.nodeModulesDir(), pathEnv, arguments);

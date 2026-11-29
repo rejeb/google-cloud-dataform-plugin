@@ -20,8 +20,8 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.process.CapturingProcessHandler;
 import com.intellij.execution.process.ProcessOutput;
 import com.intellij.execution.util.ExecUtil;
-import com.intellij.javascript.nodejs.interpreter.NodeJsInterpreter;
 import com.intellij.javascript.nodejs.interpreter.NodeJsInterpreterManager;
+import com.intellij.javascript.nodejs.interpreter.local.NodeJsLocalInterpreter;
 import com.intellij.javascript.nodejs.npm.NpmManager;
 import com.intellij.javascript.nodejs.settings.NodeSettingsConfigurable;
 import com.intellij.javascript.nodejs.util.NodePackage;
@@ -33,11 +33,15 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.StringJoiner;
 
 public class NodeJsNpmUtils {
 
@@ -47,14 +51,41 @@ public class NodeJsNpmUtils {
     private static final int NPM_PREFIX_TIMEOUT_MS = 5_000;
 
     /**
-     * Resolves the Node.js installation directory, querying {@code npm config get prefix} only when
-     * called outside the EDT and outside a read action. In those contexts the interpreter-based
+     * Resolves the directory npm installs global packages into, querying {@code npm config get prefix}
+     * only when called outside the EDT and outside a read action. In those contexts the interpreter-based
      * fallback is used instead, because spawning npm can block for several seconds (especially on
      * Windows) and blocking a read action stalls every write action behind it.
+     *
+     * @param npmExecutable     the npm executable configured for the project
+     * @param interpreterBinDir the directory of the project's {@code node} executable, whose installation is
+     *                          used when npm cannot be queried
      */
-    public static Optional<Path> findNodeInstallDir(Project project, Path npmExecutable) {
+    public static Optional<Path> findNodeInstallDir(@NotNull Path npmExecutable, @Nullable Path interpreterBinDir) {
         Optional<Path> systemPath = queryNpmPrefix(npmExecutable);
-        return systemPath.isPresent() ? systemPath : interpreterInstallDir(project);
+        return systemPath.isPresent()
+                ? systemPath
+                : Optional.ofNullable(interpreterBinDir).map(NodeJsNpmUtils::installDirOf);
+    }
+
+    /**
+     * Resolves the directory of the {@code node} executable of the interpreter configured for the project.
+     * The npm prefix can point elsewhere: a {@code prefix} set in {@code .npmrc}, or {@code %APPDATA%\npm}
+     * on Windows, holds the global packages but not {@code node}.
+     *
+     * @return empty when the project has no local Node interpreter
+     */
+    public static Optional<Path> interpreterBinDir(@NotNull Project project) {
+        return Optional.ofNullable(NodeJsInterpreterManager.getInstance(project).getInterpreter())
+                .map(NodeJsLocalInterpreter::tryCast)
+                .map(NodeJsLocalInterpreter::getInterpreterSystemDependentPath)
+                .filter(path -> !path.isEmpty())
+                .map(Path::of)
+                .map(Path::getParent);
+    }
+
+    private static Path installDirOf(@NotNull Path binDir) {
+        Path parent = binDir.getParent();
+        return SystemInfo.isWindows || parent == null ? binDir : parent;
     }
 
     private static Optional<Path> queryNpmPrefix(Path npmExecutable) {
@@ -85,20 +116,6 @@ public class NodeJsNpmUtils {
             LOGGER.warn("Unable to resolve the npm prefix", e);
             return Optional.empty();
         }
-    }
-
-    private static Optional<Path> interpreterInstallDir(Project project) {
-        Optional<File> nodeExecutableDir = Optional
-                .ofNullable(NodeJsInterpreterManager.getInstance(project).getInterpreter())
-                .map(NodeJsInterpreter::getReferenceName)
-                .map(File::new)
-                .map(File::getParentFile);
-        if (SystemInfo.isWindows) {
-            return nodeExecutableDir.map(File::toPath);
-        }
-        return nodeExecutableDir
-                .map(File::getParentFile)
-                .map(File::toPath);
     }
 
     public static Optional<Path> findValidNpmPath(Project project) {
@@ -148,11 +165,21 @@ public class NodeJsNpmUtils {
     }
 
     /**
-     * @param binDir the directory of a Node interpreter
-     * @return the {@code PATH} of the IDE with that directory searched first
+     * @param binDirs the directories to search first, in this order; null entries and repeats are skipped
+     * @return the {@code PATH} of the IDE with those directories searched first
      */
-    public static String pathWith(@NotNull Path binDir) {
-        return binDir.toAbsolutePath() + File.pathSeparator + System.getenv("PATH");
+    public static String pathWith(Path... binDirs) {
+        StringJoiner path = new StringJoiner(File.pathSeparator);
+        Arrays.stream(binDirs)
+                .filter(Objects::nonNull)
+                .map(dir -> dir.toAbsolutePath().toString())
+                .distinct()
+                .forEach(path::add);
+        String systemPath = System.getenv("PATH");
+        if (systemPath != null && !systemPath.isEmpty()) {
+            path.add(systemPath);
+        }
+        return path.toString();
     }
 
     public static Optional<Path> getGlobalNodeModulesPath(Path nodeInstallDir) {

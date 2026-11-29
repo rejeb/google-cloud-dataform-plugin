@@ -22,6 +22,10 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.util.List;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -45,5 +49,25 @@ public class NodeJsNpmUtilsTest extends BasePlatformTestCase {
         ServiceContainerUtil.replaceService(getProject(), NpmManager.class, npmManager, getTestRootDisposable());
 
         assertThrows(ReadAction.CannotReadException.class, () -> NodeJsNpmUtils.findValidNpmPath(getProject()));
+    }
+
+    public void testPathSearchesTheNodeDirectoryThenTheGlobalPackagesThenTheSystemPath() {
+        Path nodeBin = Path.of("/opt/node/bin").toAbsolutePath();
+        Path globalBin = Path.of("/usr/local/bin").toAbsolutePath();
+
+        String[] entries = NodeJsNpmUtils.pathWith(nodeBin, globalBin).split(File.pathSeparator);
+
+        assertEquals(nodeBin.toString(), entries[0]);
+        assertEquals(globalBin.toString(), entries[1]);
+    }
+
+    public void testPathSkipsAMissingOrRepeatedDirectory() {
+        Path nodeBin = Path.of("/opt/node/bin").toAbsolutePath();
+
+        List<String> entries = List.of(NodeJsNpmUtils.pathWith(nodeBin, null, nodeBin).split(File.pathSeparator));
+
+        assertEquals(nodeBin.toString(), entries.get(0));
+        assertFalse(entries.subList(1, entries.size()).contains(nodeBin.toString()));
+        assertFalse(entries.contains("null"));
     }
 }

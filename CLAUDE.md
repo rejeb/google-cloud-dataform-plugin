@@ -14,17 +14,17 @@ You have deep knowledge of IntelliJ UI components (Swing, Compose for IDE).
 
 ## 1. Project Overview
 
-A full IntelliJ plugin (current version: `1.0.0`) providing advanced language support for Google Cloud Dataform projects, enabling developers to work efficiently with SQLX files and Dataform workflows.
+A full IntelliJ plugin (current version: `1.1.1`) providing advanced language support for Google Cloud Dataform projects, enabling developers to work efficiently with SQLX files and Dataform workflows.
 
 ## 2. Tech Stack
 
-- Primary language: Java 21.
-- Platform: IntelliJ Platform SDK `2026.2` (sinceBuild `262`).
+- Primary language: Java 25 (`sourceCompatibility`/`targetCompatibility` `25`).
+- Platform: built against IntelliJ IDEA `2026.3`, compatible from `2026.2` (sinceBuild `262`).
 - Syntax analysis: Custom Lexer and Parser (no JFlex). Generated sources are in `src/main/gen/`.
 - Build tool: Gradle (Kotlin DSL `build.gradle.kts`), Gradle IntelliJ Platform plugin `2.19.0`.
 - Kotlin: Gradle plugin applied for the Kotlin DSL only; there are no Kotlin sources.
 - UI: Swing (IntelliJ UI components). Compose for IDE is not used.
-- GCP dependencies: `com.google.cloud:google-cloud-dataform`, `com.google.cloud:google-cloud-bigquery` (via BOM `26.91.0`).
+- GCP dependencies: `com.google.cloud:google-cloud-dataform`, `com.google.cloud:google-cloud-bigquery`, `com.google.cloud:google-cloud-datalineage` (via BOM `26.91.0`).
 - IntelliJ Plugin dependencies (bundled):
   - `com.intellij.java`
   - `JavaScript`
@@ -153,7 +153,7 @@ All Google Cloud Platform integration.
 
 ## 7. IntelliJ Compatibility & APIs
 
-- Target: IntelliJ Platform SDK `2026.2` (sinceBuild `262`).
+- Target: compatible from IntelliJ Platform `2026.2` (sinceBuild `262`), built against `2026.3`: an API must exist in both.
 - Avoid deprecated APIs: if a "classic" API is deprecated, propose the modern alternative and explain why.
 - Critical attention points:
   - PSI trees and thread-safety (read/write actions).

@@ -23,6 +23,7 @@
 <h3>Fixes</h3>
 <ul>
     <li>Push, Pull and running an action used the first content root of the project instead of the project directory, the one the compilation works in. A project with no content root, or whose first content root was another folder, uploaded nothing: Push reported success and a run executed the committed code instead of the local files. They now use the project directory, and an upload that finds no file stops with an error.</li>
+    <li>The plugin looked for <code>node</code> in the npm prefix, the folder of the global packages. With a <code>prefix</code> set in <code>.npmrc</code>, <code>node</code> was not found there and <code>${...}</code> expressions were not evaluated. <code>node</code> now comes from the Node.js interpreter of the project, and the npm prefix is used only for the global packages such as the Dataform CLI.</li>
 </ul>
 <h2>1.1.0</h2>
 <h3>New</h3>

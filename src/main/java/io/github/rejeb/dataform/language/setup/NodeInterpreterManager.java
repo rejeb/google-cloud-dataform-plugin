@@ -22,9 +22,11 @@ import io.github.rejeb.dataform.language.util.NodeJsNpmUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public class NodeInterpreterManager {
     private static NodeInterpreterManager INSTANCE = null;
@@ -33,6 +35,7 @@ public class NodeInterpreterManager {
     private final Path npmExecutable;
     private final Path nodeModulesDir;
     private final Path nodeBinDir;
+    private final Path globalBinDir;
 
     private NodeInterpreterManager(@NotNull Project project) {
         this.project = project;
@@ -41,6 +44,7 @@ public class NodeInterpreterManager {
         this.npmExecutable = nodeInstallInfo.npmExecutable;
         this.nodeModulesDir = nodeInstallInfo.nodeModulesDir;
         this.nodeBinDir = nodeInstallInfo.nodeBinDir;
+        this.globalBinDir = nodeInstallInfo.globalBinDir;
     }
 
     /**
@@ -82,33 +86,58 @@ public class NodeInterpreterManager {
         return nodeModulesDir;
     }
 
+    /**
+     * @return the directory of the {@code node} executable, taken from the project's Node interpreter
+     */
     @Nullable
     public Path nodeBinDir() {
         return nodeBinDir;
     }
 
+    /**
+     * @return the directory npm writes the commands of global packages to, such as {@code dataform}
+     */
+    @Nullable
+    public Path globalBinDir() {
+        return globalBinDir;
+    }
+
     private NodeInstallInfo loadNodeInstallInfo() {
         Optional<Path> npmExecutable = NodeJsNpmUtils.findValidNpmPath(project);
-        Optional<Path> prefixDir = npmExecutable.flatMap(npmExec -> NodeJsNpmUtils.findNodeInstallDir(project, npmExec));
-        Optional<Path> binDir = prefixDir.map(nodeDir -> SystemInfo.isWindows ? nodeDir : nodeDir.resolve("bin"));
+        if (npmExecutable.isEmpty()) {
+            return new NodeInstallInfo();
+        }
+        Path interpreterBinDir = NodeJsNpmUtils.interpreterBinDir(project).orElse(null);
+        Optional<Path> prefixDir = NodeJsNpmUtils.findNodeInstallDir(npmExecutable.get(), interpreterBinDir);
+        Path globalBinDir = prefixDir.map(dir -> SystemInfo.isWindows ? dir : dir.resolve("bin")).orElse(null);
         Optional<Path> nodeModulesDir = prefixDir.flatMap(NodeJsNpmUtils::getGlobalNodeModulesPath);
 
-        return npmExecutable.map(path -> new NodeInstallInfo(
+        return new NodeInstallInfo(
                 prefixDir.orElse(null),
-                path,
+                npmExecutable.get(),
                 nodeModulesDir.orElse(null),
-                binDir.orElse(null)
-        )).orElseGet(NodeInstallInfo::new);
+                chooseNodeBinDir(interpreterBinDir, globalBinDir),
+                globalBinDir
+        );
+    }
+
+    static @Nullable Path chooseNodeBinDir(@Nullable Path interpreterBinDir, @Nullable Path globalBinDir) {
+        return Stream.of(interpreterBinDir, globalBinDir)
+                .filter(Objects::nonNull)
+                .filter(dir -> Files.isRegularFile(NodeJsNpmUtils.nodeExecutable(dir)))
+                .findFirst()
+                .orElse(globalBinDir != null ? globalBinDir : interpreterBinDir);
     }
 
     record NodeInstallInfo(
             @Nullable Path nodeInstallDir,
             @Nullable Path npmExecutable,
             @Nullable Path nodeModulesDir,
-            @Nullable Path nodeBinDir
+            @Nullable Path nodeBinDir,
+            @Nullable Path globalBinDir
     ) {
         public NodeInstallInfo() {
-            this(null, null, null, null);
+            this(null, null, null, null, null);
         }
     }
 }
