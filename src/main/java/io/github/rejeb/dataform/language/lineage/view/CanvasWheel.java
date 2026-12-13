@@ -46,7 +46,7 @@ final class CanvasWheel {
             viewport.zoomAt(e.getPoint(), Math.pow(ZOOM_STEP, -rotation));
             return;
         }
-        int distance = (int) Math.round(rotation * e.getScrollAmount() * JBUI.scale(SCROLL_UNIT));
+        int distance = (int) Math.round(distance(e));
         if (e.isShiftDown()) {
             viewport.panBy(-distance, 0);
         } else {
@@ -54,7 +54,17 @@ final class CanvasWheel {
         }
     }
 
-    private static boolean isZoom(@NotNull MouseWheelEvent e) {
+    /**
+     * @return the screen distance a plain wheel event scrolls, positive towards the bottom
+     */
+    static double distance(@NotNull MouseWheelEvent e) {
+        return e.getPreciseWheelRotation() * e.getScrollAmount() * JBUI.scale(SCROLL_UNIT);
+    }
+
+    /**
+     * @return whether the wheel event zooms rather than scrolls
+     */
+    static boolean isZoom(@NotNull MouseWheelEvent e) {
         if (e.isAltDown() || e.isShiftDown()) return false;
         return SystemInfo.isMac ? e.isMetaDown() && !e.isControlDown() : e.isControlDown() && !e.isMetaDown();
     }

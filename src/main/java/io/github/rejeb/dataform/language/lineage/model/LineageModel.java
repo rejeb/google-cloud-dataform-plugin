@@ -32,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -453,33 +454,27 @@ public final class LineageModel {
     }
 
     /**
-     * The column rows of a node card: every column when the card is expanded, otherwise the
-     * columns on a shown lineage and those found by the search. Rows keep the order of the
-     * table; beyond {@link CardColumns#MAX_ROWS} the columns on a lineage or found by the
-     * search are kept before the others.
+     * The column rows of a node card, in table order: every column when the card is expanded,
+     * otherwise the columns on a shown lineage and those found by the search.
      */
     public @NotNull CardColumns cardColumns(@NotNull String nodeId) {
         List<ColumnRef> all = columnsOf(nodeId);
         if (all.isEmpty()) return CardColumns.NONE;
         Set<String> marked = markedColumns();
-        if (marked.isEmpty() && !expandedIds.contains(nodeId)) return CardColumns.NONE;
-        List<ColumnRef> wanted = new ArrayList<>();
-        for (ColumnRef column : all) {
-            if (expandedIds.contains(nodeId) || marked.contains(column.id())) wanted.add(column);
-        }
-        if (wanted.size() <= CardColumns.MAX_ROWS) return new CardColumns(wanted, 0);
-        Set<ColumnRef> kept = new LinkedHashSet<>();
-        for (ColumnRef column : wanted) {
-            if (kept.size() < CardColumns.MAX_ROWS && marked.contains(column.id())) kept.add(column);
-        }
-        for (ColumnRef column : wanted) {
-            if (kept.size() < CardColumns.MAX_ROWS) kept.add(column);
-        }
+        boolean expanded = expandedIds.contains(nodeId);
+        if (marked.isEmpty() && !expanded) return CardColumns.NONE;
         List<ColumnRef> rows = new ArrayList<>();
-        for (ColumnRef column : wanted) {
-            if (kept.contains(column)) rows.add(column);
+        for (ColumnRef column : all) {
+            if (expanded || marked.contains(column.id())) rows.add(column);
         }
-        return new CardColumns(rows, wanted.size() - rows.size());
+        return new CardColumns(rows);
+    }
+
+    /**
+     * @return the ids of the columns on a shown lineage and of those found by the search
+     */
+    public @NotNull Set<String> markedColumnIds() {
+        return Collections.unmodifiableSet(markedColumns());
     }
 
     private @NotNull Set<String> markedColumns() {
@@ -657,8 +652,8 @@ public final class LineageModel {
 
     /**
      * Changes where the graph comes from and remembers it for the project. The search, the tag
-     * filter, the focus, the selected link and the column selection are cleared; the recorded lineage is dropped when
-     * leaving Knowledge Catalog.
+     * filter, the focus, the selected link, the column selection and the open column lists are
+     * cleared; the recorded lineage is dropped when leaving Knowledge Catalog.
      */
     public void setSource(@NotNull LineageSource newSource) {
         if (source == newSource) return;
@@ -674,6 +669,7 @@ public final class LineageModel {
         focusId = null;
         selectedLink = null;
         selectedColumnIds.clear();
+        expandedIds.clear();
         fire();
     }
 

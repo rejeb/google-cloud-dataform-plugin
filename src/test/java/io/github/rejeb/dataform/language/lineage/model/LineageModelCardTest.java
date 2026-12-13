@@ -70,7 +70,7 @@ class LineageModelCardTest {
     void aCollapsedCardWithNothingToShowHasNoRows() {
         CardColumns card = model().cardColumns(SRC);
         assertTrue(card.rows().isEmpty());
-        assertEquals(0, card.hidden());
+        assertFalse(card.scrolls());
     }
 
     @Test
@@ -88,8 +88,8 @@ class LineageModelCardTest {
         model.setSearchQuery("c");
         assertTrue(model.tooManyFoundColumns());
         assertEquals(List.of("country"), names(model.cardColumns(SRC)));
-        assertEquals(12, model.cardColumns(WIDE).rows().size());
-        assertEquals(3, model.cardColumns(WIDE).hidden());
+        assertEquals(15, model.cardColumns(WIDE).rows().size());
+        assertTrue(model.cardColumns(WIDE).scrolls());
     }
 
     @Test
@@ -98,7 +98,8 @@ class LineageModelCardTest {
         model.toggleExpanded(SRC);
         assertTrue(model.isExpanded(SRC));
         assertEquals(List.of("id", "amount", "country"), names(model.cardColumns(SRC)));
-        assertEquals(0, model.cardColumns(SRC).hidden());
+        assertFalse(model.cardColumns(SRC).scrolls());
+        assertEquals(3, model.cardColumns(SRC).shownRows());
     }
 
     @Test
@@ -111,26 +112,53 @@ class LineageModelCardTest {
     }
 
     @Test
-    void aCardShowsAtMostTwelveRowsAndCountsTheRest() {
+    void anExpandedCardListsEveryRowAndScrollsPastTwelve() {
         LineageModel model = model();
         model.toggleExpanded(WIDE);
         CardColumns card = model.cardColumns(WIDE);
-        assertEquals(CardColumns.MAX_ROWS, card.rows().size());
-        assertEquals(3, card.hidden());
+        assertEquals(15, card.rows().size());
+        assertTrue(card.scrolls());
+        assertEquals(CardColumns.MAX_ROWS, card.shownRows());
         assertEquals("c0", card.rows().get(0).columnName());
-        assertEquals("c11", card.rows().get(11).columnName());
+        assertEquals("c14", card.rows().get(14).columnName());
     }
 
     @Test
-    void aColumnOnTheLineageBeyondTheTwelfthStaysInTheExpandedCard() {
+    void aColumnOnTheLineageKeepsItsTableOrder() {
         LineageModel model = model();
         model.toggleExpanded(WIDE);
         model.selectColumn(col("p.d.wide", "c14").id());
         List<String> names = names(model.cardColumns(WIDE));
-        assertEquals(12, names.size());
-        assertTrue(names.contains("c14"));
-        assertEquals("c14", names.get(11));
+        assertEquals(15, names.size());
         assertEquals("c0", names.get(0));
+        assertEquals("c14", names.get(14));
+    }
+
+    @Test
+    void markedColumnIdsHoldTheLineageAndTheFoundColumns() {
+        LineageModel model = model();
+        model.selectColumn(col("p.d.fin", "total").id());
+        assertEquals(java.util.Set.of(col("p.d.src", "amount").id(), col("p.d.fin", "total").id()), model.markedColumnIds());
+        model.clearColumnSelection();
+        model.setSearchScope(SearchScope.COLUMNS);
+        model.setSearchQuery("country");
+        assertEquals(java.util.Set.of(col("p.d.src", "country").id()), model.markedColumnIds());
+    }
+
+    @Test
+    void switchingTheSourceClosesTheOpenCards() {
+        LineageModel model = model();
+        model.toggleExpanded(SRC);
+        model.toggleExpanded(WIDE);
+
+        model.setSource(LineageSource.DATAPLEX);
+        assertFalse(model.isExpanded(SRC));
+        assertFalse(model.isExpanded(WIDE));
+        assertTrue(model.cardColumns(SRC).rows().isEmpty());
+
+        model.toggleExpanded(SRC);
+        model.setSource(LineageSource.DATAFORM);
+        assertFalse(model.isExpanded(SRC));
     }
 
     @Test

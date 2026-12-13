@@ -37,7 +37,6 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Objects;
 import javax.swing.JComponent;
@@ -59,8 +58,6 @@ final class NodeRenderer {
     private static final float DIM_ALPHA = 0.28f;
     private static final int MARKER = 12;
     private static final int MATCH_RING = 2;
-    private static final int CHEVRON_W = 8;
-    private static final int CHEVRON_H = 4;
     private static final int CHEVRON_PAD = 6;
     private static final float[] OUTSIDE_DASH = {4f, 3f};
 
@@ -202,8 +199,9 @@ final class NodeRenderer {
         paintBox(g2, x, y, w, nodeH + extra, selected, hovered, pos.id().equals(hoverToggleId) ? nodeH : -1,
                 isOutside(node));
         if (model.hasColumns(pos.id()) && (hovered || model.isExpanded(pos.id()))) {
-            paintChevron(g2, x + w - CHEVRON_PAD - CHEVRON_W, y + nodeH - NodeCardMetrics.TOGGLE_BAND_H / 2,
-                    model.isExpanded(pos.id()), pos.id().equals(hoverToggleId));
+            LineageTheme.paintChevron(g2, x + w - CHEVRON_PAD - LineageTheme.CHEVRON_W,
+                    y + nodeH - NodeCardMetrics.TOGGLE_BAND_H / 2, model.isExpanded(pos.id()),
+                    pos.id().equals(hoverToggleId) ? UIUtil.getLabelForeground() : UIUtil.getContextHelpForeground());
         }
 
         int glyphX = x + LEFT_PAD;
@@ -248,19 +246,6 @@ final class NodeRenderer {
                 ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, OUTSIDE_DASH, 0f)
                 : new BasicStroke(width));
         g2.drawRoundRect(x, y, w, h, NODE_ARC, NODE_ARC);
-        g2.setStroke(new BasicStroke(1f));
-    }
-
-    private static void paintChevron(@NotNull Graphics2D g2, int x, int centerY, boolean up, boolean strong) {
-        g2.setColor(strong ? UIUtil.getLabelForeground() : UIUtil.getContextHelpForeground());
-        g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        double tip = up ? centerY - CHEVRON_H / 2.0 : centerY + CHEVRON_H / 2.0;
-        double ends = up ? centerY + CHEVRON_H / 2.0 : centerY - CHEVRON_H / 2.0;
-        Path2D.Double chevron = new Path2D.Double();
-        chevron.moveTo(x, ends);
-        chevron.lineTo(x + CHEVRON_W / 2.0, tip);
-        chevron.lineTo(x + CHEVRON_W, ends);
-        g2.draw(chevron);
         g2.setStroke(new BasicStroke(1f));
     }
 

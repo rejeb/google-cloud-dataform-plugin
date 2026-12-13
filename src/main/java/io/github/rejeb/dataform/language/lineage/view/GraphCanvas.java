@@ -35,6 +35,7 @@ import io.github.rejeb.dataform.language.DataformIcons;
 import io.github.rejeb.dataform.language.ui.EmptyStates;
 import io.github.rejeb.dataform.language.ui.UiText;
 import io.github.rejeb.dataform.language.gcp.common.BigQueryConsoleUrls;
+import io.github.rejeb.dataform.language.columns.model.ColumnRef;
 import io.github.rejeb.dataform.language.lineage.dataplex.DataplexGraphBuilder;
 import io.github.rejeb.dataform.language.lineage.dataplex.DataplexLineageClient;
 import io.github.rejeb.dataform.language.lineage.model.LinkRef;
@@ -68,6 +69,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -106,6 +108,9 @@ public final class GraphCanvas extends JComponent {
     private String lastCardKey;
     private @NotNull Map<String, Integer> cardHeights = Map.of();
     private @Nullable Map<String, Rectangle> rowBounds;
+    private final CardScrollState cardScroll = new CardScrollState();
+    private final CardWheelRouter wheelRouter = new CardWheelRouter(System::currentTimeMillis);
+    private @Nullable String lastRevealKey;
     private boolean needsRecenter = true;
     private @Nullable String anchorNodeId;
     private Point lastDragPoint;
@@ -433,6 +438,7 @@ public final class GraphCanvas extends JComponent {
         String structureKey = structureKey(visible);
         cardHeights = cardHeights(visible);
         rowBounds = null;
+        syncCardScroll();
         String cardKey = cardHeights.toString();
         boolean firstLayout = layout == null;
         boolean structureChanged = !structureKey.equals(lastStructureKey);
@@ -482,11 +488,73 @@ public final class GraphCanvas extends JComponent {
         return cardHeights.getOrDefault(nodeId, 0);
     }
 
+    private @NotNull CardColumns cardColumnsOf(@NotNull String nodeId) {
+        return cardHeights.containsKey(nodeId) ? model.cardColumns(nodeId) : CardColumns.NONE;
+    }
+
+    /**
+     * Keeps the scroll of the cards that still scroll and, when the marked columns or the
+     * scrolling cards changed, scrolls the first root row, else the first marked row, of each
+     * scrolling card into view.
+     */
+    private void syncCardScroll() {
+        Map<String, Integer> maxById = new HashMap<>();
+        for (String id : cardHeights.keySet()) {
+            int max = NodeCardMetrics.maxScroll(model.cardColumns(id));
+            if (max > 0) maxById.put(id, max);
+        }
+        cardScroll.retain(maxById);
+        String revealKey = model.markedColumnIds() + "|" + new TreeSet<>(maxById.keySet());
+        if (revealKey.equals(lastRevealKey)) return;
+        lastRevealKey = revealKey;
+        for (Map.Entry<String, Integer> card : maxById.entrySet()) {
+            int row = revealRow(model.cardColumns(card.getKey()).rows());
+            if (row >= 0) cardScroll.reveal(card.getKey(), row, card.getValue());
+        }
+    }
+
+    private int revealRow(@NotNull List<ColumnRef> rows) {
+        Set<String> marked = model.markedColumnIds();
+        int firstMarked = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            String id = rows.get(i).id();
+            if (model.isRootColumn(id)) return i;
+            if (firstMarked < 0 && marked.contains(id)) firstMarked = i;
+        }
+        return firstMarked;
+    }
+
+    /**
+     * Scrolls the rows of the card under the pointer when the wheel belongs to it.
+     *
+     * @return whether a card took the wheel event, else the canvas moves
+     */
+    private boolean scrollCard(@NotNull MouseWheelEvent e) {
+        if (layout == null || e.isShiftDown() || CanvasWheel.isZoom(e)) {
+            wheelRouter.giveToCanvas();
+            return false;
+        }
+        double delta = CanvasWheel.distance(e) / viewport.zoom();
+        if (delta == 0) return false;
+        String card = CanvasHitTest.scrollingCardAt(layout.positions(), layout.nodeH(), this::cardColumnsOf,
+                viewport.worldX(e.getX()), viewport.worldY(e.getY()));
+        boolean room = card != null && (delta > 0
+                ? cardScroll.offset(card) < NodeCardMetrics.maxScroll(cardColumnsOf(card))
+                : cardScroll.offset(card) > 0);
+        String target = wheelRouter.route(card, room);
+        if (target == null) return false;
+        if (cardScroll.scrollBy(target, delta, NodeCardMetrics.maxScroll(cardColumnsOf(target)))) {
+            rowBounds = null;
+            repaint();
+        }
+        return true;
+    }
+
     private @NotNull Map<String, Rectangle> rowBounds() {
         Map<String, Rectangle> current = rowBounds;
         if (current == null) {
             current = layout == null ? Map.of() : NodeCardMetrics.rowBounds(layout.positions(), layout.nodeH(),
-                    id -> cardHeights.containsKey(id) ? model.cardColumns(id) : CardColumns.NONE);
+                    this::cardColumnsOf, cardScroll::offset);
             rowBounds = current;
         }
         return current;
@@ -701,7 +769,7 @@ public final class GraphCanvas extends JComponent {
 
             @Override
             public void mouseWheelMoved(MouseWheelEvent e) {
-                CanvasWheel.apply(e, viewport);
+                if (!scrollCard(e)) CanvasWheel.apply(e, viewport);
             }
         };
         addMouseListener(adapter);
@@ -843,7 +911,7 @@ public final class GraphCanvas extends JComponent {
                 if (node == null) continue;
                 int extra = extraHeight(pos.id());
                 nodeRenderer.paint(g2, node, pos, layout.nodeH(), extra, pos.id().equals(model.selectedId()));
-                if (extra > 0) columnRenderer.paintRows(g2, pos.id(), pos, layout.nodeH());
+                if (extra > 0) columnRenderer.paintRows(g2, pos.id(), pos, layout.nodeH(), cardScroll.offset(pos.id()));
             }
             edgeRenderer.paintOverlappingParts(g2);
             for (NodePosition pos : layout.positions().values()) {

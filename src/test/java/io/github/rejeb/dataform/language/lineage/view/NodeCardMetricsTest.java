@@ -29,44 +29,64 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class NodeCardMetricsTest {
 
-    private static CardColumns columns(int rows, int hidden) {
+    private static final NodePosition POS = new NodePosition("n", 100, 40, 0, 170);
+
+    private static CardColumns columns(int rows) {
         List<ColumnRef> list = new ArrayList<>();
         for (int i = 0; i < rows; i++) list.add(new ColumnRef("p.d.t", "c" + i));
-        return new CardColumns(list, hidden);
+        return new CardColumns(list);
     }
 
     @Test
     void aCardWithoutRowsAddsNoHeight() {
-        assertEquals(0, NodeCardMetrics.rowsHeight(columns(0, 0), false));
+        assertEquals(0, NodeCardMetrics.rowsHeight(columns(0), false));
     }
 
     @Test
     void eachRowIsTwentyFourPixelsHigh() {
-        assertEquals(3 * 24, NodeCardMetrics.rowsHeight(columns(3, 0), false));
+        assertEquals(3 * 24, NodeCardMetrics.rowsHeight(columns(3), false));
     }
 
     @Test
-    void theMoreColumnsFooterAddsTwentyTwoPixels() {
-        assertEquals(12 * 24 + 22, NodeCardMetrics.rowsHeight(columns(12, 3), false));
+    void aScrollingCardIsTwelveRowsAndTwoArrowStripsHigh() {
+        assertEquals(14, NodeCardMetrics.ARROW_STRIP_H);
+        assertEquals(12 * 24 + 2 * 14, NodeCardMetrics.rowsHeight(columns(15), false));
+        assertEquals(12 * 24, NodeCardMetrics.rowsHeight(columns(12), false));
     }
 
     @Test
     void aNoteAddsTwentyTwoPixels() {
-        assertEquals(2 * 24 + 22, NodeCardMetrics.rowsHeight(columns(2, 0), true));
-        assertEquals(22, NodeCardMetrics.rowsHeight(columns(0, 0), true));
+        assertEquals(2 * 24 + 22, NodeCardMetrics.rowsHeight(columns(2), true));
+        assertEquals(22, NodeCardMetrics.rowsHeight(columns(0), true));
     }
 
     @Test
     void rowsAreStackedUnderTheHeader() {
-        NodePosition pos = new NodePosition("n", 100, 40, 0, 170);
-        assertEquals(new Rectangle(100, 40 + 52 + 2 * 24, 170, 24), NodeCardMetrics.rowBounds(pos, 52, 2));
+        assertEquals(new Rectangle(100, 40 + 52 + 2 * 24, 170, 24), NodeCardMetrics.rowBounds(POS, 52, columns(3), 2, 0));
     }
 
     @Test
-    void theFooterSitsUnderTheLastRowAndTheNoteUnderTheFooter() {
-        NodePosition pos = new NodePosition("n", 100, 40, 0, 170);
-        assertEquals(new Rectangle(100, 40 + 52 + 12 * 24, 170, 22), NodeCardMetrics.footerBounds(pos, 52, columns(12, 3)));
-        assertEquals(new Rectangle(100, 40 + 52 + 12 * 24 + 22, 170, 22), NodeCardMetrics.noteBounds(pos, 52, columns(12, 3)));
-        assertEquals(new Rectangle(100, 40 + 52 + 2 * 24, 170, 22), NodeCardMetrics.noteBounds(pos, 52, columns(2, 0)));
+    void rowsOfAScrollingCardStartUnderTheTopStripAndMoveWithTheOffset() {
+        assertEquals(new Rectangle(100, 40 + 52 + 14, 170, 12 * 24), NodeCardMetrics.listBounds(POS, 52, columns(15)));
+        assertEquals(new Rectangle(100, 40 + 52 + 14 + 2 * 24, 170, 24), NodeCardMetrics.rowBounds(POS, 52, columns(15), 2, 0));
+        assertEquals(new Rectangle(100, 40 + 52 + 14 + 2 * 24 - 30, 170, 24), NodeCardMetrics.rowBounds(POS, 52, columns(15), 2, 30));
+    }
+
+    @Test
+    void theArrowStripsFrameTheWindow() {
+        assertEquals(new Rectangle(100, 40 + 52, 170, 14), NodeCardMetrics.arrowBounds(POS, 52, columns(15), true));
+        assertEquals(new Rectangle(100, 40 + 52 + 14 + 12 * 24, 170, 14), NodeCardMetrics.arrowBounds(POS, 52, columns(15), false));
+    }
+
+    @Test
+    void theNoteSitsUnderTheRowsAndUnderTheBottomStrip() {
+        assertEquals(new Rectangle(100, 40 + 52 + 2 * 24, 170, 22), NodeCardMetrics.noteBounds(POS, 52, columns(2)));
+        assertEquals(new Rectangle(100, 40 + 52 + 12 * 24 + 2 * 14, 170, 22), NodeCardMetrics.noteBounds(POS, 52, columns(15)));
+    }
+
+    @Test
+    void maxScrollIsTheHeightOfTheRowsPastTwelve() {
+        assertEquals(3 * 24, NodeCardMetrics.maxScroll(columns(15)));
+        assertEquals(0, NodeCardMetrics.maxScroll(columns(12)));
     }
 }

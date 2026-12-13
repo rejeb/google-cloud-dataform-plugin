@@ -18,6 +18,7 @@ package io.github.rejeb.dataform.language.lineage.view;
 
 import io.github.rejeb.dataform.language.lineage.dataplex.DataplexLineageClient;
 import io.github.rejeb.dataform.language.lineage.layout.NodePosition;
+import io.github.rejeb.dataform.language.lineage.model.CardColumns;
 import io.github.rejeb.dataform.language.lineage.model.LinkRef;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,11 +27,12 @@ import java.awt.BasicStroke;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntBiFunction;
 import java.util.function.ToIntFunction;
 
-/** Point-in-rectangle lookups over laid-out nodes and column rows, in world coordinates. */
+/** Point-in-rectangle lookups over laid-out nodes, column rows and scrolling cards, in world coordinates. */
 final class CanvasHitTest {
 
     static final int EDGE_REACH = 6;
@@ -81,6 +83,25 @@ final class CanvasHitTest {
                     && worldY >= bottom - NodeCardMetrics.TOGGLE_BAND_H && worldY <= bottom) {
                 return hasColumns.test(p.id()) ? p.id() : null;
             }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the id of the node whose card scrolls its rows and whose rows or arrow strips
+     * contain the given world point, or {@code null} if none.
+     *
+     * @param columns the rows of the card of a node
+     */
+    static @Nullable String scrollingCardAt(@NotNull Map<String, NodePosition> positions, int nodeH,
+                                            @NotNull Function<String, CardColumns> columns,
+                                            double worldX, double worldY) {
+        for (NodePosition p : positions.values()) {
+            CardColumns card = columns.apply(p.id());
+            if (!card.scrolls()) continue;
+            Rectangle area = NodeCardMetrics.arrowBounds(p, nodeH, card, true)
+                    .union(NodeCardMetrics.arrowBounds(p, nodeH, card, false));
+            if (area.contains(worldX, worldY)) return p.id();
         }
         return null;
     }

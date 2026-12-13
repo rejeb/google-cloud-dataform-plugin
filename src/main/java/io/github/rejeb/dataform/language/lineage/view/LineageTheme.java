@@ -33,6 +33,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 /**
@@ -47,6 +48,9 @@ public final class LineageTheme {
     };
 
     private static Font monoBase;
+
+    static final int CHEVRON_W = 8;
+    static final int CHEVRON_H = 4;
 
     private LineageTheme() {
     }
@@ -244,6 +248,26 @@ public final class LineageTheme {
      * A colour themes can override under {@code Dataform.Lineage.<key>}, with the given light and
      * dark fallbacks.
      */
+    /**
+     * Paints a chevron {@link #CHEVRON_W} wide and {@link #CHEVRON_H} high.
+     *
+     * @param x       the left of the chevron
+     * @param centerY the vertical centre of the chevron
+     * @param up      whether it points up, else down
+     */
+    static void paintChevron(@NotNull Graphics2D g2, int x, int centerY, boolean up, @NotNull Color colour) {
+        g2.setColor(colour);
+        g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double tip = up ? centerY - CHEVRON_H / 2.0 : centerY + CHEVRON_H / 2.0;
+        double ends = up ? centerY + CHEVRON_H / 2.0 : centerY - CHEVRON_H / 2.0;
+        Path2D.Double chevron = new Path2D.Double();
+        chevron.moveTo(x, ends);
+        chevron.lineTo(x + CHEVRON_W / 2.0, tip);
+        chevron.lineTo(x + CHEVRON_W, ends);
+        g2.draw(chevron);
+        g2.setStroke(new BasicStroke(1f));
+    }
+
     static @NotNull Color themed(@NotNull String key, int light, int dark) {
         return JBColor.namedColor(THEME_KEY_PREFIX + key, new JBColor(light, dark));
     }

@@ -22,20 +22,34 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * The column rows a node card shows, and how many more it leaves out.
+ * The column rows a node card lists, in table order. Past {@link #MAX_ROWS} the card shows a
+ * window of that many rows and scrolls the rest.
  *
- * @param rows   the columns listed in the card, in table order, at most {@link #MAX_ROWS}
- * @param hidden the number of columns the card would list beyond that limit
+ * @param rows the columns listed in the card, in table order
  */
-public record CardColumns(@NotNull List<ColumnRef> rows, int hidden) {
+public record CardColumns(@NotNull List<ColumnRef> rows) {
 
-    /** A card never lists more rows than this. */
+    /** A card never shows more rows than this at once. */
     public static final int MAX_ROWS = 12;
 
     /** A card without any row. */
-    public static final CardColumns NONE = new CardColumns(List.of(), 0);
+    public static final CardColumns NONE = new CardColumns(List.of());
 
     public CardColumns {
         rows = List.copyOf(rows);
+    }
+
+    /**
+     * @return whether the card lists more rows than it shows at once
+     */
+    public boolean scrolls() {
+        return rows.size() > MAX_ROWS;
+    }
+
+    /**
+     * @return the number of rows the card shows at once
+     */
+    public int shownRows() {
+        return Math.min(rows.size(), MAX_ROWS);
     }
 }

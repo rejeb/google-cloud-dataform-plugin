@@ -57,19 +57,19 @@ class CanvasHitTestColumnTest {
 
     private static CardColumns threeColumns() {
         return new CardColumns(List.of(new ColumnRef("p.d.t", "c0"), new ColumnRef("p.d.t", "c1"),
-                new ColumnRef("p.d.t", "c2")), 0);
+                new ColumnRef("p.d.t", "c2")));
     }
 
     @Test
     void aPointOnTheThirdRowOfACardHitsItsColumn() {
-        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> threeColumns());
+        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> threeColumns(), id -> 0);
         assertEquals("p.d.t#c2", CanvasHitTest.columnAt(rows, 110, 40 + 52 + 2 * 24 + 5));
         assertEquals("p.d.t#c0", CanvasHitTest.columnAt(rows, 110, 40 + 52 + 5));
     }
 
     @Test
     void aPointBelowTheLastRowHitsNothing() {
-        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> threeColumns());
+        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> threeColumns(), id -> 0);
         assertNull(CanvasHitTest.columnAt(rows, 110, 40 + 52 + 3 * 24 + 5));
     }
 
@@ -109,5 +109,49 @@ class CanvasHitTestColumnTest {
     void aPointOnTheRowsOfACardHitsTheCard() {
         assertEquals("n", CanvasHitTest.cardAt(card(), 52, id -> 72, 110, 40 + 52 + 60));
         assertNull(CanvasHitTest.cardAt(card(), 52, id -> 72, 110, 40 + 52 + 80));
+    }
+
+    private static CardColumns fifteenColumns() {
+        List<ColumnRef> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < 15; i++) rows.add(new ColumnRef("p.d.t", "c" + i));
+        return new CardColumns(rows);
+    }
+
+    private static final int WINDOW_TOP = 40 + 52 + 14;
+
+    @Test
+    void aPartlyVisibleRowAtTheWindowEdgeIsHitClipped() {
+        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> fifteenColumns(), id -> 10);
+        assertEquals(new Rectangle(100, WINDOW_TOP, 170, 14), rows.get("p.d.t#c0"));
+        assertEquals("p.d.t#c0", CanvasHitTest.columnAt(rows, 110, WINDOW_TOP + 5));
+        assertEquals("p.d.t#c12", CanvasHitTest.columnAt(rows, 110, WINDOW_TOP + 12 * 24 - 3));
+    }
+
+    @Test
+    void aRowScrolledOutOfTheWindowIsNotHit() {
+        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> fifteenColumns(), id -> 48);
+        assertNull(rows.get("p.d.t#c0"));
+        assertNull(rows.get("p.d.t#c1"));
+        assertEquals("p.d.t#c2", CanvasHitTest.columnAt(rows, 110, WINDOW_TOP + 5));
+    }
+
+    @Test
+    void aPointOnAnArrowStripHitsNoRow() {
+        Map<String, Rectangle> rows = NodeCardMetrics.rowBounds(card(), 52, id -> fifteenColumns(), id -> 10);
+        assertNull(CanvasHitTest.columnAt(rows, 110, WINDOW_TOP - 5));
+        assertNull(CanvasHitTest.columnAt(rows, 110, WINDOW_TOP + 12 * 24 + 5));
+    }
+
+    @Test
+    void theWheelAreaOfAScrollingCardCoversItsStripsAndRows() {
+        assertEquals("n", CanvasHitTest.scrollingCardAt(card(), 52, id -> fifteenColumns(), 110, WINDOW_TOP - 5));
+        assertEquals("n", CanvasHitTest.scrollingCardAt(card(), 52, id -> fifteenColumns(), 110, WINDOW_TOP + 100));
+        assertEquals("n", CanvasHitTest.scrollingCardAt(card(), 52, id -> fifteenColumns(), 110, WINDOW_TOP + 12 * 24 + 5));
+        assertNull(CanvasHitTest.scrollingCardAt(card(), 52, id -> fifteenColumns(), 110, 40 + 10));
+    }
+
+    @Test
+    void aShortCardIsNoWheelArea() {
+        assertNull(CanvasHitTest.scrollingCardAt(card(), 52, id -> threeColumns(), 110, 40 + 52 + 5));
     }
 }
